@@ -4,29 +4,34 @@ import { createClient } from '@supabase/supabase-js';
 import sharp from 'sharp';
 import { getSupabaseAdmin } from '@/lib/supabase';
 import { getSession } from '@/lib/auth';
+import { rateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs'; // sharp no funciona en edge
 export const dynamic = 'force-dynamic';
 
 const BUCKET = 'professionals-photos';
-const MAX_INPUT_BYTES = 8 * 1024 * 1024; // 8 MB de entrada
-
-function getAdmin() {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!url || !key) {
-        throw new Error('Faltan NEXT_PUBLIC_SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY');
-    }
-    return createClient(url, key, {
-        auth: { persistSession: false, autoRefreshToken: false },
-    });
-}
+const MAX_INPUT_BYTES = 8 * 1024 * 1024;
+const MAX_INPUT_PIXELS = 40_000_000; // ~40 MP
+const MAX_OUTPUT_BYTES = 256 * 1024;
 
 export async function POST(req: NextRequest) {
     const session = await getSession();
     if (!session || session.role !== 'admin') {
         return NextResponse.json({ error: 'No autorizado' }, { status: 403 });
     }
+
+    // Rate limit: 20 uploads / 5 min por usuario
+    const rl = rateLimit(`upload:${session.userId ?? 'admin'}`, 20, 5 * 60_000);
+    if (!rl.ok) {
+        return NextResponse.json(
+            { error: 'Demasiadas subidas, intenta más tarde' },
+            {
+                status: 429,
+                headers: { 'Retry-After': String(Math.ceil((rl.resetAt - Date.now()) / 1000)) },
+            },
+        );
+    }
+
     try {
         const formData = await req.formData();
         const file = formData.get('file');
@@ -46,14 +51,17 @@ export async function POST(req: NextRequest) {
 
         const input = Buffer.from(await file.arrayBuffer());
 
-        // rotate() respeta la orientación EXIF; resize evita pasar el límite de 256 KB
-        const avif = await sharp(input)
+        // limitInputPixels: corta decompression bombs antes de descomprimir
+        const avif = await sharp(input, {
+            limitInputPixels: MAX_INPUT_PIXELS,
+            failOn: 'error',
+        })
             .rotate()
             .resize({ width: 800, height: 800, fit: 'inside', withoutEnlargement: true })
             .avif({ quality: 50 })
             .toBuffer();
 
-        if (avif.length > 256 * 1024) {
+        if (avif.length > MAX_OUTPUT_BYTES) {
             return NextResponse.json(
                 {
                     error: `La imagen convertida pesa ${Math.round(avif.length / 1024)} KB (máx 256 KB)`,
@@ -62,26 +70,36 @@ export async function POST(req: NextRequest) {
             );
         }
 
-        const fileName = `prof_${Date.now()}-${Math.random().toString(36).slice(2, 8)}.avif`;
-        const supabaseAdmin = getAdmin();
+        // crypto.randomUUID() es criptográficamente seguro
+        const fileName = `prof_${crypto.randomUUID()}.avif`;
+        const supabaseAdmin = getSupabaseAdmin();
 
         const body = new Blob([new Uint8Array(avif)], { type: 'image/avif' });
-
         const { error } = await supabaseAdmin.storage
             .from(BUCKET)
             .upload(fileName, body, { contentType: 'image/avif', upsert: false });
 
         if (error) {
             console.error('Error subiendo a Supabase:', error);
-            return NextResponse.json({ error: `Storage: ${error.message}` }, { status: 500 });
+            // Mensaje genérico al cliente
+            return NextResponse.json({ error: 'Error subiendo la imagen' }, { status: 500 });
         }
 
         const { data } = supabaseAdmin.storage.from(BUCKET).getPublicUrl(fileName);
-        console.log('✅ [API Upload] URL pública generada:', data.publicUrl);
         return NextResponse.json({ url: data.publicUrl });
     } catch (err: any) {
         console.error('Error procesando imagen:', err);
-        return NextResponse.json({ error: err?.message || 'Error interno' }, { status: 500 });
+        // Distinguir error de sharp (input inválido → 400) de error interno
+        const msg = String(err?.message ?? '');
+        const isBadInput =
+            err?.code === 'ERR_SHARP' ||
+            msg.includes('Input buffer') ||
+            msg.includes('unsupported image format') ||
+            msg.includes('pixel limit');
+        return NextResponse.json(
+            { error: isBadInput ? 'Imagen inválida o demasiado grande' : 'Error interno' },
+            { status: isBadInput ? 400 : 500 },
+        );
     }
 }
 
@@ -114,6 +132,10 @@ const ALLOWED = [
 ];
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+    const session = await getSession();
+    if (!session || session.role !== 'admin') {
+        return NextResponse.json({ error: 'No autorizado' }, { status: 403 });
+    }
     try {
         const body = await req.json();
 

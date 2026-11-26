@@ -15,7 +15,7 @@ import {
 } from '@/lib/data/dataStore';
 import { toast } from 'sonner';
 
-interface ArticlesManagerProps<T extends ArticleFormFields> {
+interface ArticlesManagerProps {
     isSubmittingArticle?: boolean;
     deletingArticleId?: string | null;
     emptyStateText?: string;
@@ -24,14 +24,14 @@ interface ArticlesManagerProps<T extends ArticleFormFields> {
     onRefresh: () => Promise<void> | void;
 }
 
-export default function ArticlesManager<T extends ArticleFormFields>({
+export default function ArticlesManager({
     isSubmittingArticle = false,
     deletingArticleId = null,
     emptyStateText = 'Todavía no hay artículos publicados.',
     professionals,
     articles,
     onRefresh,
-}: ArticlesManagerProps<T>) {
+}: ArticlesManagerProps) {
     const [editingArticleId, setEditingArticleId] = useState<string | null>(null);
 
     // Form State for Article

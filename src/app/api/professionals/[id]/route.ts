@@ -1,40 +1,15 @@
-//src/app/api/professionals/[id]/route.ts
+// src/app/api/professionals/[id]/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import { getSupabaseAdmin } from '@/lib/supabase';
+import { rateLimit } from '@/lib/rate-limit';
+import { professionalPatchSchema } from '@/lib/validators';
 
-const ALLOWED = [
-    'name',
-    'slug',
-    'title',
-    'license',
-    'bio',
-    'photo_url',
-    'gender',
-    'age',
-    'birth_date',
-    'specialties',
-    'insurances',
-    'modality',
-    'address',
-    'neighborhood',
-    'city',
-    'lat',
-    'lng',
-    'instagram_url',
-    'contact_email',
-    'contact_phone',
-    'session_price',
-    'approach',
-    'example',
-    'hired_at',
-    'client_age',
-    'is_active',
-    'is_featured',
-    'whatsapp_number',
-];
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+    // 1) Auth PRIMERO (ya lo tenías bien)
     const session = await getSession();
     if (!session) {
         return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
@@ -43,17 +18,38 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
         return NextResponse.json({ error: 'No autorizado' }, { status: 403 });
     }
 
+    // 2) Rate limit: 60 PATCH / 5 min por usuario
+    const rl = rateLimit(`patch:${session.userId ?? session.email ?? 'admin'}`, 60, 5 * 60_000);
+    if (!rl.ok) {
+        return NextResponse.json(
+            { error: 'Demasiadas peticiones, intenta más tarde' },
+            {
+                status: 429,
+                headers: {
+                    'Retry-After': String(Math.ceil((rl.resetAt - Date.now()) / 1000)),
+                },
+            },
+        );
+    }
+
     try {
-        const body = await req.json();
-        const update: Record<string, unknown> = {};
-        for (const key of ALLOWED) {
-            if (key in body) update[key] = body[key];
+        const json = await req.json();
+
+        // 3) Validación de esquema (tipos, longitudes, enums, photo_url, strict)
+        const parsed = professionalPatchSchema.safeParse(json);
+        if (!parsed.success) {
+            return NextResponse.json(
+                { error: 'Datos inválidos', details: parsed.error.flatten() },
+                { status: 400 },
+            );
         }
+        const update: Record<string, unknown> = { ...parsed.data };
         if (Object.keys(update).length === 0) {
             return NextResponse.json({ error: 'No hay campos válidos' }, { status: 400 });
         }
         update.updated_at = new Date().toISOString();
 
+        // 4) Update contra Supabase (admin client)
         const supabaseAdmin = getSupabaseAdmin();
         const { data, error } = await supabaseAdmin
             .from('professionals')
@@ -63,10 +59,17 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
             .single();
 
         if (error) {
-            console.error('Error actualizando profesional:', error);
+            // 5) No filtrar el mensaje interno de Postgres al cliente
+            console.error('[api/professionals] update error', {
+                id: params.id,
+                fields: Object.keys(update),
+                error,
+            });
             return NextResponse.json({ error: 'Error interno' }, { status: 500 });
         }
-        if (!data) return NextResponse.json({ error: 'No encontrado' }, { status: 404 });
+        if (!data) {
+            return NextResponse.json({ error: 'No encontrado' }, { status: 404 });
+        }
         return NextResponse.json({ professional: data });
     } catch (err) {
         console.error('Error actualizando:', err);

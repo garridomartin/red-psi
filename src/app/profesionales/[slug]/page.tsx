@@ -124,14 +124,6 @@ export default function ProfessionalDetailPage() {
                         {/* Direct Contact Buttons */}
 
                         <div className='space-y-2'>
-                            <button
-                                onClick={() => setContactModalOpen(true)}
-                                className='w-full py-3.5 px-4 rounded-xl bg-primary-400 hover:bg-primary-300 text-neutral-950 font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2'
-                            >
-                                <MessageCircle className='w-4 h-4' />
-                                <span>Contactar profesional</span>
-                            </button>
-
                             {professional.instagram_url && (
                                 <a
                                     href={professional.instagram_url}
@@ -170,7 +162,7 @@ export default function ProfessionalDetailPage() {
                         {/* Specialties Badges */}
                         <div>
                             <h3 className='text-xs font-bold uppercase tracking-wider text-neutral-500 mb-2'>
-                                Áreas de especialidad
+                                Enfoque
                             </h3>
                             <div className='flex flex-wrap gap-2'>
                                 {professional.specialties.map((spec) => (
@@ -236,6 +228,13 @@ export default function ProfessionalDetailPage() {
                                     Consultar
                                 </span>
                             </div>
+                            <button
+                                onClick={() => setContactModalOpen(true)}
+                                className='w-full py-3.5 px-4 rounded-xl bg-primary-400 hover:bg-primary-300 text-neutral-950 font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2'
+                            >
+                                <MessageCircle className='w-4 h-4' />
+                                <span>Contactar profesional</span>
+                            </button>
                         </div>
                     </div>
                 </div>
