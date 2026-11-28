@@ -105,15 +105,17 @@ export const ProfessionalsMap: React.FC<ProfessionalsMapProps> = ({
                 }
 
                 // Add psychologist markers
-                professionals.forEach((prof) => {
-                    if (!prof.lat || !prof.lng) return;
+                professionals
+                    .filter((prof) => prof.modality !== 'online')
+                    .forEach((prof) => {
+                        if (!prof.lat || !prof.lng) return;
 
-                    const borderColor = prof.is_featured ? '#F59E0B' : '#4CC9F0';
-                    const badgeColor = prof.is_featured ? '#F59E0B' : '#4CC9F0';
+                        const borderColor = prof.is_featured ? '#F59E0B' : '#4CC9F0';
+                        const badgeColor = prof.is_featured ? '#F59E0B' : '#4CC9F0';
 
-                    const profIcon = L.divIcon({
-                        className: 'psychologist-avatar-pin',
-                        html: `
+                        const profIcon = L.divIcon({
+                            className: 'psychologist-avatar-pin',
+                            html: `
               <div style="
                 position: relative;
                 width: 44px;
@@ -156,25 +158,25 @@ export const ProfessionalsMap: React.FC<ProfessionalsMapProps> = ({
                 </div>
               </div>
             `,
-                        iconSize: [44, 44],
-                        iconAnchor: [22, 22],
-                        popupAnchor: [0, -24],
-                    });
+                            iconSize: [44, 44],
+                            iconAnchor: [22, 22],
+                            popupAnchor: [0, -24],
+                        });
 
-                    const distanceText = userLocation
-                        ? formatDistance(
-                              calculateDistanceKm(
-                                  userLocation.lat,
-                                  userLocation.lng,
-                                  prof.lat,
-                                  prof.lng,
-                              ),
-                          )
-                        : null;
+                        const distanceText = userLocation
+                            ? formatDistance(
+                                  calculateDistanceKm(
+                                      userLocation.lat,
+                                      userLocation.lng,
+                                      prof.lat,
+                                      prof.lng,
+                                  ),
+                              )
+                            : null;
 
-                    const waUrl = `https://wa.me/${prof.whatsapp_number || prof.contact_phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Hola ${prof.name}, vi tu consultorio en el mapa de Psicologos La Plata y quisiera consultar disponibilidad.`)}`;
+                        const waUrl = `https://wa.me/${prof.whatsapp_number || prof.contact_phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Hola ${prof.name}, vi tu consultorio en el mapa de Psicologos La Plata y quisiera consultar disponibilidad.`)}`;
 
-                    const popupHtml = `
+                        const popupHtml = `
             <div style="padding: 4px; font-family: system-ui, -apple-system, sans-serif; min-width: 220px; max-width: 260px;">
               <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
                 <img 
@@ -219,15 +221,15 @@ export const ProfessionalsMap: React.FC<ProfessionalsMapProps> = ({
             </div>
           `;
 
-                    const marker = L.marker([prof.lat, prof.lng], { icon: profIcon });
-                    marker.bindPopup(popupHtml, { minWidth: 220, maxWidth: 280 });
+                        const marker = L.marker([prof.lat, prof.lng], { icon: profIcon });
+                        marker.bindPopup(popupHtml, { minWidth: 220, maxWidth: 280 });
 
-                    marker.on('click', () => {
-                        setSelectedProf(prof);
+                        marker.on('click', () => {
+                            setSelectedProf(prof);
+                        });
+
+                        featureGroup.addLayer(marker);
                     });
-
-                    featureGroup.addLayer(marker);
-                });
 
                 // Fit map bounds to show all pins
                 if (featureGroup.getLayers().length > 0) {
