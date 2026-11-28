@@ -274,10 +274,8 @@ export const AdminDashboard: React.FC = () => {
 
         // 4. Si es edición, decidir hired_at ANTES del geocode.
         //    Armamos el payload base (sin lat/lng todavía).
-        const baseData = {
-            ...profFormData,
-            slug: generatedSlug,
-        };
+        const baseData = { ...profFormData, slug: generatedSlug };
+        delete (baseData as Partial<typeof baseData>).hired_at;
 
         // Helper para continuar con el flujo una vez decidido hired_at.
         const continueWithHiredAt = async (hiredAt: string | null) => {

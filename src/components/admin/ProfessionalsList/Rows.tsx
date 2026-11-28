@@ -32,7 +32,7 @@ export default function ProfessionalRow({
                     <div>
                         <p className='font-bold text-neutral-900 dark:text-neutral-100'>{p.name}</p>
                         <p className='text-[11px] text-neutral-500'>
-                            M.N. {p.license} • {p.age} años
+                            M.P. {p.license} • {p.age} años
                         </p>
                     </div>
                 </div>

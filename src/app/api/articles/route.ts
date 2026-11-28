@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import { getSupabaseAdmin } from '@/lib/supabase';
+import { rateLimit } from '@/lib/rate-limit';
 
 const ALLOWED = [
     'title',
@@ -26,8 +27,23 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'No autorizado' }, { status: 403 });
     }
 
+        // 2) Rate limit: 60 POST / 5 min por usuario
+        const rl = rateLimit(`post:${session.userId ?? session.email ?? 'admin'}`, 60, 5 * 60_000);
+        if (!rl.ok) {
+            return NextResponse.json(
+                { error: 'Demasiadas peticiones, intenta más tarde' },
+                {
+                    status: 429,
+                    headers: {
+                        'Retry-After': String(Math.ceil((rl.resetAt - Date.now()) / 1000)),
+                    },
+                },
+            );
+        }
+
     try {
         const body = await req.json();
+        
         const insert: Record<string, unknown> = {};
         for (const key of ALLOWED) {
             if (key in body) insert[key] = body[key];

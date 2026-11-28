@@ -71,3 +71,33 @@ export const professionalPatchSchema = z
     .strict();
 
 export type ProfessionalPatch = z.infer<typeof professionalPatchSchema>;
+
+export const professionalCreateSchema = professionalPatchSchema
+    .omit({ hired_at: true })
+    .extend({
+        // NOT NULL sin default en DB → requeridos en creación
+        name: z.string().trim().min(3).max(200),
+        slug: z
+            .string()
+            .trim()
+            .min(1)
+            .max(200)
+            .regex(/^[a-z0-9-]+$/i, 'slug inválido'),
+        bio: z.string().max(5000),
+        photo_url: photoUrlSchema,
+        gender: z.enum(['femenino', 'masculino', 'no-binario', 'otro']),
+        age: z.number().int().min(22).max(99),
+        modality: z.enum(['presencial', 'online', 'ambas']),
+        address: z.string().trim().min(5).max(300),
+        lat: z.number().min(-90).max(90),
+        lng: z.number().min(-180).max(180),
+        contact_email: z.string().email().max(254),
+        contact_phone: z.string().trim().min(8).max(30),
+
+        // Arrays vacíos permitidos en creación (la DB tiene DEFAULT '{}')
+        specialties: z.array(z.string().trim().max(100)).min(0).max(50),
+        insurances: z.array(z.string().trim().max(100)).min(0).max(50),
+    })
+    .strict();
+
+export type ProfessionalCreate = z.infer<typeof professionalCreateSchema>;
