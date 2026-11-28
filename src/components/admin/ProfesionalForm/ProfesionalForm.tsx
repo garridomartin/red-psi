@@ -15,6 +15,8 @@ import { INSURANCES_CATALOG, SPECIALTIES_CATALOG } from '@/lib/data/mockData';
 import { ImageUploader } from '../ImageUploader';
 import { LicenseCheck } from '../LicenseCheck';
 
+const INSTAGRAM_PREFIX = 'instagram.com/';
+
 interface ProfesionalFormProps {
     profFormData: ProfFormData;
     setProfFormData: React.Dispatch<React.SetStateAction<ProfFormData>>;
@@ -48,6 +50,25 @@ export default function ProfesionalForm({
     insurancesCatalog = INSURANCES_CATALOG,
     showFeaturedToggle = true,
 }: ProfesionalFormProps) {
+    const toHandle = (raw: string): string => {
+        if (!raw) return '';
+        return raw
+            .trim()
+            .replace(/^https?:\/\/(www\.)?instagram\.com\//i, '')
+            .replace(/^@+/, '')
+            .replace(/\/+$/, '')
+            .replace(/[?#].*$/, '');
+    };
+
+    // De handle → URL completa (null si vacío)
+    const toInstagramUrl = (handle: string): string | null => {
+        const clean = toHandle(handle);
+        return clean ? `https://instagram.com/${clean}` : null;
+    };
+
+    // De URL guardada → handle para mostrar en el input
+    const urlToHandle = (url: string | null | undefined): string => toHandle(url ?? '');
+
     const patch = (partial: Partial<ProfFormData>) =>
         setProfFormData((prev) => ({ ...prev, ...partial }));
 
@@ -308,15 +329,22 @@ export default function ProfesionalForm({
             <div className='grid grid-cols-1 sm:grid-cols-3 gap-4'>
                 <div>
                     <label className='block text-xs font-bold text-neutral-800 dark:text-neutral-200 mb-1'>
-                        Link a Instagram del profesional *
+                        Instagram del profesional *
                     </label>
-                    <input
-                        type='url'
-                        value={profFormData.instagram_url}
-                        onChange={(e) => patch({ instagram_url: e.target.value })}
-                        placeholder='https://instagram.com/nombre.psi'
-                        className='w-full px-3.5 py-2.5 text-xs rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800'
-                    />
+                    <div className='flex items-center w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 overflow-hidden focus-within:ring-2 focus-within:ring-primary-400'>
+                        <span className='px-3.5 py-2.5 text-xs text-neutral-500 dark:text-neutral-400 bg-neutral-100 dark:bg-neutral-900 border-r border-neutral-300 dark:border-neutral-700 select-none whitespace-nowrap'>
+                            {INSTAGRAM_PREFIX}
+                        </span>
+                        <input
+                            type='text'
+                            value={urlToHandle(profFormData.instagram_url)}
+                            onChange={(e) =>
+                                patch({ instagram_url: toInstagramUrl(e.target.value) })
+                            }
+                            placeholder='usuario de ig'
+                            className='flex-1 px-3.5 py-2.5 text-xs bg-transparent outline-none'
+                        />
+                    </div>
                 </div>
                 <div>
                     <label className='block text-xs font-bold text-neutral-800 dark:text-neutral-200 mb-1'>

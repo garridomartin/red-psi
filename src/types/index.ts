@@ -89,7 +89,7 @@ export type ProfFormData = {
     city: string;
     lat: number;
     lng: number;
-    instagram_url: string;
+    instagram_url: string | null;
     contact_email: string;
     contact_phone: string;
     session_price: string;
