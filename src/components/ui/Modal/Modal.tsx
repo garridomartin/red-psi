@@ -7,7 +7,7 @@ interface ModalProps {
     isOpen: boolean;
     onClose: () => void;
     title?: string;
-    description?: string;
+    description?: React.ReactNode;
     children: React.ReactNode;
     /** Ancho máximo del panel. Default: 'md' */
     size?: 'sm' | 'md' | 'lg';
