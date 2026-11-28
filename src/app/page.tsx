@@ -8,7 +8,7 @@ import { ProfessionalCard } from '@/components/professionals/ProfessionalCard';
 import { Compass, Sparkles, Instagram, ArrowRight, ChevronRight, MapPin } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import ExampleFeedCard from '@/components/admin/ExampleFeedCard';
-import ExamplePickerModal from '@/components/admin/ExamplePickerModal';
+import ExamplePickerModal from '@/components/admin/Modals/ExamplePickerModal';
 
 export default function HomePage() {
     const { user } = useAuth();

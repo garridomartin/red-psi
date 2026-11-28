@@ -27,6 +27,7 @@ import GeocodeModal from './GeocodeModal/GeocodeModal';
 import ProfessionalsList from './ProfessionalsList/ProfessionalsList';
 import { notifyError } from '@/lib/utils/toast';
 import { formatDateAR, todayISO } from '@/lib/utils/dates';
+import { HiredAtModal } from './Modals/HiredAtModal';
 
 export const AdminDashboard: React.FC = () => {
     const [activeTab, setActiveTab] = useState<'list' | 'create-prof' | 'articles' | 'stats'>(
@@ -585,35 +586,13 @@ export const AdminDashboard: React.FC = () => {
                 />
             )}
 
-            {showHiredAtModal && pendingHiredAtAction && (
-                <div className='fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4'>
-                    <div className='w-full max-w-md rounded-lg bg-white p-6 shadow-xl dark:bg-neutral-900'>
-                        <h2 className='mb-2 text-lg font-bold'>Fecha de alta</h2>
-                        <p className='mb-4 text-sm text-neutral-600 dark:text-neutral-300'>
-                            Fecha de alta actual:{' '}
-                            <strong>{formatDateAR(originalProf?.hired_at ?? '')}</strong>
-                            <br />
-                            ¿Querés mantenerla o actualizarla a hoy ({formatDateAR(todayISO())})?
-                        </p>
-                        <div className='flex justify-end gap-2'>
-                            <button
-                                type='button'
-                                onClick={handleHiredAtKeepCurrent}
-                                className='rounded border px-4 py-2 text-sm'
-                            >
-                                Mantener actual
-                            </button>
-                            <button
-                                type='button'
-                                onClick={handleHiredAtUseToday}
-                                className='rounded bg-blue-600 px-4 py-2 text-sm text-white'
-                            >
-                                Usar fecha de hoy
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <HiredAtModal
+                isOpen={showHiredAtModal && Boolean(pendingHiredAtAction)}
+                currentHiredAt={originalProf?.hired_at}
+                today={todayISO()}
+                onKeepCurrent={handleHiredAtKeepCurrent}
+                onUseToday={handleHiredAtUseToday}
+            />
 
             {/* Modal de selección de dirección (geocode) */}
             {showGeocodeModal && (
