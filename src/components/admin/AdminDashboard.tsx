@@ -443,60 +443,6 @@ export const AdminDashboard: React.FC = () => {
         notifyError('Elegí una dirección para continuar. No se guardó nada.');
     };
 
-    const handleDeleteProf = (id: string, name: string) => {
-        toast.custom(
-            (t) => (
-                <div className='flex flex-col gap-3 p-4 rounded-2xl border bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-700 shadow-lg w-full'>
-                    <div>
-                        <p className='text-sm font-bold text-neutral-900 dark:text-neutral-100'>
-                            ¿Eliminar a &quot;{name}&quot;?
-                        </p>
-                        <p className='text-xs text-neutral-500 mt-0.5'>
-                            Esta acción no se puede deshacer.
-                        </p>
-                    </div>
-                    <div className='flex gap-2 justify-end'>
-                        {/* Cancelar: ícono en mobile, texto en desktop */}
-                        <button
-                            onClick={() => toast.dismiss(t)}
-                            className='inline-flex items-center justify-center gap-1.5 text-xs font-bold rounded-lg px-4 py-2 min-w-[88px] bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'
-                            aria-label='Cancelar'
-                        >
-                            <X className='w-4 h-4 sm:hidden' />
-                            <span className='hidden sm:inline'>Cancelar</span>
-                        </button>
-                        {/* Eliminar: ícono en mobile, texto en desktop */}
-                        <button
-                            onClick={async () => {
-                                toast.dismiss(t);
-                                const loadingId = toast.loading('Eliminando profesional…');
-                                try {
-                                    await deleteProfessional(id);
-                                    await loadAllData();
-                                    toast.success(`Profesional "${name}" eliminado.`, {
-                                        id: loadingId,
-                                    });
-                                } catch (err: any) {
-                                    toast.error('No se pudo eliminar el profesional.', {
-                                        id: loadingId,
-                                        description:
-                                            err?.message ?? 'Intentá de nuevo en unos segundos.',
-                                        duration: 8000,
-                                    });
-                                }
-                            }}
-                            className='inline-flex items-center justify-center gap-1.5 text-xs font-bold rounded-lg px-4 py-2 min-w-[88px] bg-red-600 text-white'
-                            aria-label='Eliminar'
-                        >
-                            <Check className='w-4 h-4 sm:hidden' />
-                            <span className='hidden sm:inline'>Eliminar</span>
-                        </button>
-                    </div>
-                </div>
-            ),
-            { duration: Infinity },
-        );
-    };
     const handleToggleFeatured = (p: Professional) => {
         toggleFeaturedProfessional(p.id, p.is_featured);
         loadAllData();
@@ -596,7 +542,6 @@ export const AdminDashboard: React.FC = () => {
                     onToggleFeatured={handleToggleFeatured}
                     onToggleActive={handleToggleActive}
                     onEdit={handleEditProf}
-                    onDelete={handleDeleteProf}
                     sortBy={sortBy}
                     sortDir={sortDir}
                     sortLoading={sortLoading}

@@ -18,7 +18,6 @@ interface ProfessionalsListProps {
     onToggleFeatured: (p: Professional) => void;
     onToggleActive: (p: Professional) => void;
     onEdit: (p: Professional) => void;
-    onDelete: (id: string, name: string) => void;
 
     // Ordenamiento (server-side)
     sortBy: ProfessionalsSortBy;
@@ -38,7 +37,7 @@ export default function ProfessionalsList({
     onToggleFeatured,
     onToggleActive,
     onEdit,
-    onDelete,
+
     searchPlaceholder,
     emptyText,
     sortBy,
@@ -103,7 +102,6 @@ export default function ProfessionalsList({
                 onToggleFeatured={onToggleFeatured}
                 onToggleActive={onToggleActive}
                 onEdit={onEdit}
-                onDelete={onDelete}
                 emptyText={emptyText}
                 sortBy={sortBy}
                 sortDir={sortDir}

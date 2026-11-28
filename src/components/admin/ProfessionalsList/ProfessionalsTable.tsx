@@ -13,7 +13,7 @@ interface ProfessionalsTableProps {
     onToggleFeatured: (p: Professional) => void;
     onToggleActive: (p: Professional) => void;
     onEdit: (p: Professional) => void;
-    onDelete: (id: string, name: string) => void;
+
     emptyText?: string;
     sortBy: ProfessionalsSortBy;
     sortDir: SortDir;
@@ -39,7 +39,7 @@ export default function ProfessionalsTable({
     onToggleFeatured,
     onToggleActive,
     onEdit,
-    onDelete,
+
     emptyText,
     sortBy,
     sortDir,
@@ -126,7 +126,6 @@ export default function ProfessionalsTable({
                                     onToggleFeatured={onToggleFeatured}
                                     onToggleActive={onToggleActive}
                                     onEdit={onEdit}
-                                    onDelete={onDelete}
                                 />
                             ))
                         )}
