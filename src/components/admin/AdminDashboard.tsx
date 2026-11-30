@@ -29,6 +29,11 @@ import { notifyError } from '@/lib/utils/toast';
 import { formatDateAR, todayISO } from '@/lib/utils/dates';
 import { HiredAtModal } from './Modals/HiredAtModal';
 
+type ProfPersistPayload = ProfFormData & {
+    slug: string;
+    hired_at?: string;
+};
+
 export const AdminDashboard: React.FC = () => {
     const [activeTab, setActiveTab] = useState<'list' | 'create-prof' | 'articles' | 'stats'>(
         'list',
@@ -45,7 +50,7 @@ export const AdminDashboard: React.FC = () => {
     });
     const [showHiredAtModal, setShowHiredAtModal] = useState(false);
     const [pendingHiredAtAction, setPendingHiredAtAction] = useState<{
-        formData: typeof profFormData & { slug: string; hired_at?: string };
+        formData: ProfPersistPayload;
         slug: string;
         hiredAt: string | null;
         addressChanged: boolean;
@@ -69,7 +74,7 @@ export const AdminDashboard: React.FC = () => {
     const [showGeocodeModal, setShowGeocodeModal] = useState(false);
     const [geocodePendingAction, setGeocodePendingAction] = useState<null | {
         type: 'save';
-        formData: any;
+        formData: ProfPersistPayload;
         slug: string;
     }>(null);
 
@@ -112,6 +117,7 @@ export const AdminDashboard: React.FC = () => {
         client_age: [],
         is_active: true,
         is_featured: false,
+        example: null,
         hired_at: '',
     });
 
@@ -195,6 +201,7 @@ export const AdminDashboard: React.FC = () => {
             client_age: [],
             is_active: true,
             is_featured: false,
+            example: null,
             hired_at: '',
         });
         setMatriculaStatus({ checking: false, found: null, nombreSugerido: null });
@@ -241,6 +248,7 @@ export const AdminDashboard: React.FC = () => {
             client_age: prof.client_age || [],
             is_active: prof.is_active,
             is_featured: prof.is_featured,
+            example: null,
             hired_at: prof.hired_at ?? '',
         });
         setActiveTab('create-prof');
@@ -301,10 +309,7 @@ export const AdminDashboard: React.FC = () => {
         setShowHiredAtModal(true);
     };
 
-    const runGeocodeAndPersist = async (
-        data: typeof profFormData & { slug: string; hired_at?: string },
-        addressChanged: boolean,
-    ) => {
+    const runGeocodeAndPersist = async (data: ProfPersistPayload, addressChanged: boolean) => {
         // Si es edición y la dirección NO cambió → saltamos geocode por completo.
         if (!addressChanged) {
             await persistProf({
@@ -368,7 +373,7 @@ export const AdminDashboard: React.FC = () => {
     };
 
     // Función auxiliar que hace el guardado real
-    const persistProf = async (finalData: any) => {
+    const persistProf = async (finalData: ProfPersistPayload & { lat: number; lng: number }) => {
         const loadingId = toast.custom(
             () => (
                 <div className='flex items-center gap-3 w-full shadow-lg font-sans'>

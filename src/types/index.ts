@@ -94,9 +94,10 @@ export type ProfFormData = {
     contact_phone: string;
     session_price: string;
     approach: string;
-    client_age: string[];
+    client_age: ClientAge[];
     is_active: boolean;
     is_featured: boolean;
+    example: 1 | 2 | null;
     hired_at: string;
 };
 
