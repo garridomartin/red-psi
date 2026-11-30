@@ -1,10 +1,11 @@
 export type Modality = 'presencial' | 'online' | 'ambas';
 
+export type ClientAge = 'ninos' | 'adolescentes' | 'jovenes' | 'adultos' | 'adultos-mayores';
+
 export type Gender = 'femenino' | 'masculino' | 'no-binario' | 'otro';
 
 export type UserRole = 'user' | 'admin';
 
-export type ClientAge = 'ninos' | 'adolescentes' | 'jovenes' | 'adultos' | 'adultos-mayores';
 
 export const CLIENT_AGE_OPTIONS = [
     { id: 'ninos', label: 'Niños' },

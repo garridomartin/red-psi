@@ -1,397 +1,82 @@
 //AdminDashboard.tsx
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
-import { Professional, Article, ProfFormData, GeocodeCandidate } from '@/types';
-import {
-    addProfessional,
-    updateProfessional,
-    toggleFeaturedProfessional,
-    toggleActiveProfessional,
-    getStats,
-    AppStats,
-    getProfessionalsForAdmin,
-    ProfessionalsSortBy,
-    SortDir,
-    getArticles,
-} from '@/lib/data/dataStore';
+import React, { useEffect, useState } from 'react';
+import { Plus, Users, FileText, BarChart3 } from 'lucide-react';
+import { Professional } from '@/types';
+import { formatDateAR, todayISO } from '@/lib/utils/dates';
+import { useProfessionalForm } from '@/app/hooks/useProfessionalForm';
+import { useAdminData } from '@/app/hooks/useAdminData';
 
-import { professionalSchema } from '@/lib/validations';
-import { Plus, Users, FileText, BarChart3, Loader2 } from 'lucide-react';
-import { toast } from 'sonner';
 import ProfesionalForm from './ProfesionalForm/ProfesionalForm';
 import ArticlesManager from './ArticlesManager/ArticlesManager';
 import StatsPanel from './StatsPanel/StatsPanel';
 import GeocodeModal from './GeocodeModal/GeocodeModal';
 import ProfessionalsList from './ProfessionalsList/ProfessionalsList';
-import { notifyError } from '@/lib/utils/toast';
-import { formatDateAR, todayISO } from '@/lib/utils/dates';
 import { HiredAtModal } from './Modals/HiredAtModal';
-import { useProfessionalForm } from '@/app/hooks/useProfessionalForm';
+import { useSaveProfessional } from '@/app/hooks/useSaveProfessional';
 
-type ProfPersistPayload = ProfFormData & {
-    slug: string;
-    hired_at?: string;
-};
+type Tab = 'list' | 'create-prof' | 'articles' | 'stats';
+
+// TODO: valores de ejemplo hasta tener estadísticas reales
+const PLACEHOLDER_STATS = { totalViews: 12480, totalContacts: 342, totalFavorites: 89 };
 
 export const AdminDashboard: React.FC = () => {
-    const [activeTab, setActiveTab] = useState<'list' | 'create-prof' | 'articles' | 'stats'>(
-        'list',
-    );
-    const [articles, setArticles] = useState<Article[]>([]);
-    const articlesCount = articles.length;
-    const [professionals, setProfessionals] = useState<Professional[]>([]);
-    const [stats, setStats] = useState<AppStats>({
-        totalViews: 0,
-        totalContacts: 0,
-        totalFavorites: 0,
-    });
-    const [showHiredAtModal, setShowHiredAtModal] = useState(false);
-    const [pendingHiredAtAction, setPendingHiredAtAction] = useState<{
-        formData: ProfPersistPayload;
-        slug: string;
-        hiredAt: string | null;
-        addressChanged: boolean;
-    } | null>(null);
-    // Búsqueda de profesionales
+    const [activeTab, setActiveTab] = useState<Tab>('list');
+    const data = useAdminData();
+    const form = useProfessionalForm();
+    const { clearMatriculaDebounce } = form;
 
-    const [sortBy, setSortBy] = useState<ProfessionalsSortBy>('created_at');
-    const [sortDir, setSortDir] = useState<SortDir>('desc');
-    const [sortLoading, setSortLoading] = useState(false);
-    const [geocodeCandidates, setGeocodeCandidates] = useState<GeocodeCandidate[]>([]);
-    const [showGeocodeModal, setShowGeocodeModal] = useState(false);
-    const [geocodePendingAction, setGeocodePendingAction] = useState<null | {
-        type: 'save';
-        formData: ProfPersistPayload;
-        slug: string;
-    }>(null);
-
-    const [geocodeQuery, setGeocodeQuery] = useState<{
-        direccion: string;
-        localidad_censal: string | null;
-        provincia: string;
-    } | null>(null);
-
-    const {
-        profFormData,
-        setProfFormData,
-        editingProfId,
-        originalProf,
-        matriculaStatus,
-        setMatriculaStatus,
-        matriculaDebounceRef,
-        resetProfForm,
-        loadProfForEdit,
-        clearMatriculaDebounce,
-    } = useProfessionalForm();
-
-    const loadAllData = useCallback(async () => {
-        setSortLoading(true);
-        const [arts, profs] = await Promise.all([
-            getArticles(),
-            getProfessionalsForAdmin({ sortBy, sortDir }),
-        ]);
-        setArticles(arts);
-        setProfessionals(profs);
-        setStats(getStats());
-        setSortLoading(false);
-    }, [sortBy, sortDir]);
-
-    useEffect(() => {
-        const handleSync = () => loadAllData();
-        window.addEventListener('red_epsilon_data_changed', handleSync);
-        return () => {
-            window.removeEventListener('red_epsilon_data_changed', handleSync);
-        };
-    }, [loadAllData]);
-
-    useEffect(() => {
-        return () => {
-            clearMatriculaDebounce();
-        };
-    }, [clearMatriculaDebounce]);
-
-    useEffect(() => {
-        loadAllData();
-    }, [sortBy, sortDir]);
-
-    const handleSortByHiredAt = () => {
-        if (sortBy !== 'hired_at') {
-            setSortBy('hired_at');
-            setSortDir('desc'); // primer click: más recientes primero
-        } else {
-            setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'));
-        }
-    };
-
-    // Estado: ciclo inactivos → activos → inactivos → ...
-    // Convención: asc = inactivos primero, desc = activos primero
-    const handleSortByStatus = () => {
-        if (sortBy !== 'is_active') {
-            setSortBy('is_active');
-            setSortDir('asc'); // primer click: inactivos primero (según pedido)
-        } else {
-            setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
-        }
-    };
-
-    const handleSaveProf = async (e: React.FormEvent) => {
-        e.preventDefault();
-
-        // 1. Slug
-        const generatedSlug = profFormData.name
-            .toLowerCase()
-            .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .replace(/[^a-z0-9]+/g, '-')
-            .replace(/(^-|-$)+/g, '');
-
-        // 2. Validación
-        const validated = professionalSchema.safeParse(profFormData);
-        if (!validated.success) {
-            const firstError =
-                validated.error.issues[0]?.message || 'Verificá los datos del formulario';
-            notifyError(firstError);
-            return;
-        }
-
-        // 3. ¿Es edición? ¿Cambió la dirección?
-        const isEdit = Boolean(editingProfId && originalProf);
-        const addressChanged = isEdit
-            ? originalProf!.address !== profFormData.address ||
-              (originalProf!.neighborhood ?? '') !== (profFormData.neighborhood ?? '')
-            : true;
-
-        // 4. Si es edición, decidir hired_at ANTES del geocode.
-        //    Armamos el payload base (sin lat/lng todavía).
-        const baseData = { ...profFormData, slug: generatedSlug };
-        delete (baseData as Partial<typeof baseData>).hired_at;
-
-        // Helper para continuar con el flujo una vez decidido hired_at.
-        const continueWithHiredAt = async (hiredAt: string | null) => {
-            const dataWithHiredAt = hiredAt ? { ...baseData, hired_at: hiredAt } : { ...baseData }; // si es null, NO mandamos hired_at (el backend no lo toca)
-
-            await runGeocodeAndPersist(dataWithHiredAt, addressChanged);
-        };
-
-        // Si NO es edición, hired_at va por default (CURRENT_DATE en Postgres) → no preguntamos.
-        if (!isEdit) {
-            await continueWithHiredAt(null);
-            return;
-        }
-
-        // Si es edición, abrimos modal de hired_at (la decisión se toma acá).
-        setPendingHiredAtAction({
-            formData: baseData,
-            slug: generatedSlug,
-            hiredAt: null,
-            addressChanged, // <-- guardar
-        });
-        setShowHiredAtModal(true);
-    };
-
-    const runGeocodeAndPersist = async (data: ProfPersistPayload, addressChanged: boolean) => {
-        // Si es edición y la dirección NO cambió → saltamos geocode por completo.
-        if (!addressChanged) {
-            await persistProf({
-                ...data,
-                lat: profFormData.lat,
-                lng: profFormData.lng,
-            });
-            return;
-        }
-
-        // Geocode normal (solo si cambió la dirección o es alta nueva)
-        let candidates: GeocodeCandidate[] = [];
-        let query: typeof geocodeQuery = null;
-
-        const fullAddress = [profFormData.address, profFormData.neighborhood]
-            .map((s) => s?.trim())
-            .filter(Boolean)
-            .join(', ');
-
-        if (fullAddress.length >= 5) {
-            try {
-                const geoRes = await fetch('/api/geocode', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ address: fullAddress }),
-                });
-                if (geoRes.ok) {
-                    const geoData = await geoRes.json();
-                    candidates = geoData.candidates ?? [];
-                    query = geoData.query ?? null;
-                }
-            } catch (err) {
-                console.error('Error geocodificando, se usan coordenadas actuales:', err);
-            }
-        }
-        setGeocodeQuery(query);
-
-        const buildFinalData = (lat: number, lng: number) => ({
-            ...data,
-            lat,
-            lng,
-        });
-
-        if (candidates.length === 0) {
-            await persistProf(buildFinalData(profFormData.lat, profFormData.lng));
-            return;
-        }
-        if (candidates.length === 1) {
-            await persistProf(buildFinalData(candidates[0].lat, candidates[0].lng));
-            return;
-        }
-
-        // Varios → modal de geocode, arrastrando hired_at
-        setGeocodeCandidates(candidates);
-        setGeocodePendingAction({
-            type: 'save',
-            formData: data, // ya incluye hired_at si corresponde
-            slug: data.slug,
-        });
-        setShowGeocodeModal(true);
-    };
-
-    // Función auxiliar que hace el guardado real
-    const persistProf = async (finalData: ProfPersistPayload & { lat: number; lng: number }) => {
-        const loadingId = toast.custom(
-            () => (
-                <div className='flex items-center gap-3 w-full shadow-lg font-sans'>
-                    <Loader2 className='w-5 h-5 animate-spin text-neutral-500 shrink-0' />
-                    <span className='text-sm font-bold text-neutral-900 dark:text-neutral-100'>
-                        {editingProfId ? 'Actualizando profesional…' : 'Guardando profesional…'}
-                    </span>
-                </div>
-            ),
-            { duration: Infinity }, // Queda abierto hasta que lo cerremos
-        );
-
-        try {
-            const wasEditing = Boolean(editingProfId);
-            if (editingProfId) {
-                await updateProfessional(editingProfId, finalData);
-            } else {
-                await addProfessional(finalData);
-            }
-
-            resetProfForm();
-            setPendingHiredAtAction(null);
-            setShowHiredAtModal(false);
-            await loadAllData();
+    const { save, hiredAtModal, geocodeModal, isSaving } = useSaveProfessional({
+        profFormData: form.profFormData,
+        editingProfId: form.editingProfId,
+        originalProf: form.originalProf,
+        onSaved: () => {
+            form.resetProfForm();
             setActiveTab('list');
-
-            toast.dismiss(loadingId);
-            toast.success(
-                wasEditing
-                    ? `Profesional "${finalData.name}" actualizado.`
-                    : `Nuevo profesional "${finalData.name}" registrado.`,
-            );
-        } catch (err: any) {
-            console.error('🔴 [AdminDashboard] Error al guardar:', err.message);
-
-            // 3. Cerramos el custom y mostramos el error
-            toast.dismiss(loadingId);
-            toast.error('No se pudo guardar el profesional.', {
-                description: err?.message ?? 'Revisá los datos e intentá de nuevo.',
-                duration: 8000,
-            });
-        }
-    };
-    // Handler cuando el admin elige un candidato en el modal
-    const handleSelectCandidate = async (candidate: GeocodeCandidate) => {
-        if (!geocodePendingAction || geocodePendingAction.type !== 'save') {
-            setShowGeocodeModal(false);
-            return;
-        }
-        setShowGeocodeModal(false);
-        const finalData = {
-            ...geocodePendingAction.formData,
-            lat: candidate.lat,
-            lng: candidate.lng,
-            slug: geocodePendingAction.slug,
-        };
-        setGeocodePendingAction(null);
-        setGeocodeCandidates([]);
-        setGeocodeQuery(null);
-        await persistProf(finalData);
-    };
-
-    // Handler si el admin cancela (guarda con las coords actuales)
-    const handleCancelGeocodeModal = async () => {
-        if (!geocodePendingAction) {
-            setShowGeocodeModal(false);
-            return;
-        }
-        // Opción: guardar con las coordenadas actuales, o abortar.
-        // Acá elegimos abortar para que el admin pueda corregir la dirección.
-        setShowGeocodeModal(false);
-        setGeocodePendingAction(null);
-        setGeocodeCandidates([]);
-        setGeocodeQuery(null);
-        notifyError('Elegí una dirección para continuar. No se guardó nada.');
-    };
-
-    const handleToggleFeatured = (p: Professional) => {
-        toggleFeaturedProfessional(p.id, p.is_featured);
-        loadAllData();
-    };
-
-    const handleToggleActive = (p: Professional) => {
-        toggleActiveProfessional(p.id, p.is_active);
-        loadAllData();
-    };
-
-    const handleHiredAtKeepCurrent = async () => {
-        if (!pendingHiredAtAction) return;
-        setShowHiredAtModal(false);
-        const action = pendingHiredAtAction;
-        setPendingHiredAtAction(null);
-        // hired_at === null → no se envía, el backend mantiene el actual
-        await runGeocodeAndPersist(action.formData, action.addressChanged);
-    };
-
-    const handleHiredAtUseToday = async () => {
-        if (!pendingHiredAtAction) return;
-        setShowHiredAtModal(false);
-        const action = pendingHiredAtAction;
-        setPendingHiredAtAction(null);
-        const today = todayISO();
-        await runGeocodeAndPersist({ ...action.formData, hired_at: today }, action.addressChanged);
-    };
-
-    const handleEditProf = useCallback(
-        (prof: Professional) => {
-            loadProfForEdit(prof);
-            setActiveTab('create-prof');
         },
-        [loadProfForEdit],
-    );
+    });
+
+    useEffect(() => clearMatriculaDebounce, [clearMatriculaDebounce]);
+
+    const handleNewProf = () => {
+        form.resetProfForm();
+        setActiveTab('create-prof');
+    };
+
+    const handleEditProf = (prof: Professional) => {
+        form.loadProfForEdit(prof);
+        setActiveTab('create-prof');
+    };
+
+    const tabs: { id: Tab; label: string; icon: typeof Users }[] = [
+        { id: 'list', label: `Profesionales (${data.professionals.length})`, icon: Users },
+        {
+            id: 'create-prof',
+            label: form.editingProfId ? 'Editar profesional' : 'Cargar profesional',
+            icon: Plus,
+        },
+        { id: 'articles', label: `Artículos (${data.articles.length})`, icon: FileText },
+        { id: 'stats', label: 'Estadísticas & Catálogos', icon: BarChart3 },
+    ];
 
     return (
         <div className='space-y-8'>
             {/* Header Info */}
             <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-neutral-200 dark:border-neutral-800'>
                 <div>
-                    <div className='flex items-center gap-2'>
-                        <span className='px-2.5 py-1 text-[11px] font-bold rounded-lg bg-primary-400 text-neutral-950'>
-                            ROL: ADMINISTRADOR
-                        </span>
-                        <span className='text-xs text-neutral-500'>{}</span>
-                    </div>
+                    <span className='px-2.5 py-1 text-[11px] font-bold rounded-lg bg-primary-400 text-neutral-950'>
+                        ROL: ADMINISTRADOR
+                    </span>
                     <h2 className='text-2xl font-bold font-display text-neutral-900 dark:text-neutral-50 mt-1'>
                         Gestión de Agencia y Profesionales
                     </h2>
                 </div>
 
                 <button
-                    onClick={() => {
-                        resetProfForm();
-                        setPendingHiredAtAction(null);
-                        setShowHiredAtModal(false);
-                        setActiveTab('create-prof');
-                    }}
-                    className='inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-primary-400 hover:bg-primary-300 text-neutral-950 font-bold text-xs shadow-sm transition-all'
+                    onClick={handleNewProf}
+                    disabled={isSaving}
+                    className='inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-primary-400 hover:bg-primary-300 text-neutral-950 font-bold text-xs shadow-sm transition-all disabled:opacity-50'
                 >
                     <Plus className='w-4 h-4' />
                     <span>Cargar nuevo profesional</span>
@@ -400,110 +85,78 @@ export const AdminDashboard: React.FC = () => {
 
             {/* Tabs */}
             <div className='flex flex-wrap gap-2 border-b border-neutral-200 dark:border-neutral-800 pb-3'>
-                {[
-                    { id: 'list', label: `Profesionales (${professionals.length})`, icon: Users },
-                    {
-                        id: 'create-prof',
-                        label: editingProfId ? 'Editar profesional' : 'Cargar profesional',
-                        icon: Plus,
-                    },
-                    {
-                        id: 'articles',
-                        label: `Artículos (${articlesCount})`,
-                        icon: FileText,
-                    },
-                    { id: 'stats', label: 'Estadísticas & Catálogos', icon: BarChart3 },
-                ].map((tab) => {
-                    const IconComp = tab.icon;
-                    const isActive = activeTab === tab.id;
-                    return (
-                        <button
-                            key={tab.id}
-                            onClick={() => setActiveTab(tab.id as any)}
-                            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${
-                                isActive
-                                    ? 'bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900 shadow-sm'
-                                    : 'bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200 border border-neutral-200 dark:border-neutral-800'
-                            }`}
-                        >
-                            <IconComp className='w-4 h-4' />
-                            <span>{tab.label}</span>
-                        </button>
-                    );
-                })}
+                {tabs.map(({ id, label, icon: Icon }) => (
+                    <button
+                        key={id}
+                        onClick={() => setActiveTab(id)}
+                        className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                            activeTab === id
+                                ? 'bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900 shadow-sm'
+                                : 'bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200 border border-neutral-200 dark:border-neutral-800'
+                        }`}
+                    >
+                        <Icon className='w-4 h-4' />
+                        <span>{label}</span>
+                    </button>
+                ))}
             </div>
 
-            {/* TAB 1: LIST OF PROFESSIONALS */}
             {activeTab === 'list' && (
                 <ProfessionalsList
-                    professionals={professionals}
+                    professionals={data.professionals}
                     formatHiredAt={formatDateAR}
-                    onToggleFeatured={handleToggleFeatured}
-                    onToggleActive={handleToggleActive}
+                    onToggleFeatured={data.toggleFeatured}
+                    onToggleActive={data.toggleActive}
                     onEdit={handleEditProf}
-                    sortBy={sortBy}
-                    sortDir={sortDir}
-                    sortLoading={sortLoading}
-                    onSortByHiredAt={handleSortByHiredAt}
-                    onSortByStatus={handleSortByStatus}
+                    sortBy={data.sortBy}
+                    sortDir={data.sortDir}
+                    sortLoading={data.loading}
+                    onSortByHiredAt={() => data.toggleSort('hired_at')}
+                    onSortByStatus={() => data.toggleSort('is_active')}
                 />
             )}
 
-            {/* TAB 2: CREATE / EDIT PROFESSIONAL */}
             {activeTab === 'create-prof' && (
                 <ProfesionalForm
-                    profFormData={profFormData}
-                    setProfFormData={setProfFormData}
-                    editingProfId={editingProfId}
-                    onSubmit={handleSaveProf}
-                    onCancelEdit={() => {
-                        resetProfForm();
-                        setPendingHiredAtAction(null);
-                        setShowHiredAtModal(false);
-                    }}
+                    profFormData={form.profFormData}
+                    setProfFormData={form.setProfFormData}
+                    editingProfId={form.editingProfId}
+                    onSubmit={save}
+                    isSubmitting={isSaving}
+                    onCancelEdit={form.resetProfForm}
                     onCancel={() => setActiveTab('list')}
-                    matriculaDebounceRef={matriculaDebounceRef}
-                    matriculaStatus={matriculaStatus}
-                    setMatriculaStatus={setMatriculaStatus}
+                    matriculaDebounceRef={form.matriculaDebounceRef}
+                    matriculaStatus={form.matriculaStatus}
+                    setMatriculaStatus={form.setMatriculaStatus}
                 />
             )}
 
-            {/* TAB 3: ARTICLES MANAGEMENT */}
+            {/* Queda montado para no perder el borrador */}
             <div className={activeTab === 'articles' ? '' : 'hidden'}>
                 <ArticlesManager
-                    professionals={professionals}
-                    articles={articles}
-                    onRefresh={loadAllData}
+                    professionals={data.professionals}
+                    articles={data.articles}
+                    onRefresh={data.reload}
                 />
             </div>
 
-            {/* TAB 4: STATS & CATALOG MANAGEMENT */}
-            {activeTab === 'stats' && (
-                <StatsPanel
-                    stats={{
-                        totalViews: 12480,
-                        totalContacts: 342,
-                        totalFavorites: 89,
-                    }}
-                />
-            )}
+            {activeTab === 'stats' && <StatsPanel stats={PLACEHOLDER_STATS} />}
 
             <HiredAtModal
-                isOpen={showHiredAtModal && Boolean(pendingHiredAtAction)}
-                currentHiredAt={originalProf?.hired_at}
+                isOpen={hiredAtModal.isOpen}
+                currentHiredAt={form.originalProf?.hired_at}
                 today={todayISO()}
-                onKeepCurrent={handleHiredAtKeepCurrent}
-                onUseToday={handleHiredAtUseToday}
+                onKeepCurrent={() => hiredAtModal.close('keep')}
+                onUseToday={() => hiredAtModal.close('today')}
             />
 
-            {/* Modal de selección de dirección (geocode) */}
-            {showGeocodeModal && (
+            {geocodeModal.isOpen && (
                 <GeocodeModal
-                    isOpen={showGeocodeModal}
-                    address={profFormData.address}
-                    candidates={geocodeCandidates}
-                    onSelect={handleSelectCandidate}
-                    onCancel={handleCancelGeocodeModal}
+                    isOpen
+                    address={form.profFormData.address}
+                    candidates={geocodeModal.input ?? []}
+                    onSelect={geocodeModal.close}
+                    onCancel={() => geocodeModal.close(null)}
                 />
             )}
         </div>

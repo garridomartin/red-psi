@@ -25,6 +25,7 @@ interface ProfesionalFormProps {
     onSubmit: (e: React.FormEvent) => void | Promise<void>;
     onCancelEdit?: () => void;
     onCancel: () => void;
+    isSubmitting?: boolean;
 
     matriculaDebounceRef: React.MutableRefObject<ReturnType<typeof setTimeout> | null>;
     matriculaStatus: MatriculaStatus;
@@ -43,6 +44,7 @@ export default function ProfesionalForm({
     onSubmit,
     onCancelEdit,
     onCancel,
+    isSubmitting = false,
     matriculaDebounceRef,
     matriculaStatus,
     setMatriculaStatus,
@@ -418,15 +420,21 @@ export default function ProfesionalForm({
                 <button
                     type='button'
                     onClick={onCancel}
+                    disabled={isSubmitting}
                     className='py-2.5 px-4 text-xs font-bold rounded-xl text-neutral-600 hover:bg-neutral-100'
                 >
                     Cancelar
                 </button>
                 <button
                     type='submit'
-                    className='py-2.5 px-6 text-xs font-bold rounded-xl bg-primary-400 hover:bg-primary-300 text-neutral-950 shadow-sm'
+                    disabled={isSubmitting}
+                    className='py-2.5 px-6 text-xs font-bold rounded-xl bg-primary-400 hover:bg-primary-300 text-neutral-950 shadow-sm disabled:opacity-50'
                 >
-                    {editingProfId ? 'Guardar cambios' : 'Publicar profesional'}
+                    {isSubmitting
+                        ? 'Guardando…'
+                        : editingProfId
+                          ? 'Guardar cambios'
+                          : 'Publicar profesional'}
                 </button>
             </div>
         </form>

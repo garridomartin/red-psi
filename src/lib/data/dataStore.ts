@@ -129,7 +129,11 @@ export async function getArticleBySlug(slug: string): Promise<Article | undefine
 // PROFESIONALES (escrituras vía Route Handlers)
 // ==========================================
 
-export async function addProfessional(data: Omit<Professional, 'id'>) {
+type NewProfessional = Omit<Professional, 'id' | 'hired_at'> & {
+    hired_at?: string; // si no se envía, lo pone la base
+};
+
+export async function addProfessional(data: NewProfessional) {
     const res = await fetch('/api/professionals', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -137,7 +141,11 @@ export async function addProfessional(data: Omit<Professional, 'id'>) {
         body: JSON.stringify(data),
     });
     const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(body.error || `Error ${res.status} al crear`);
+    if (!res.ok) {
+        const campos = Object.keys(body.details?.fieldErrors ?? {}).join(', ');
+        const mensaje = body.error || `Error ${res.status} al crear`;
+        throw new Error(campos ? `${mensaje}: ${campos}` : mensaje);
+    }
     window.dispatchEvent(new Event('red_epsilon_data_changed'));
     return body.professional;
 }
@@ -151,6 +159,7 @@ export async function updateProfessional(id: string, data: Partial<Professional>
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.error || `Error ${res.status} al actualizar`);
+    window.dispatchEvent(new Event('red_epsilon_data_changed'));
     return body.professional;
 }
 
@@ -234,6 +243,7 @@ export async function updateArticle(id: string, data: Partial<Article>) {
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.error || `Error ${res.status} al actualizar`);
+    window.dispatchEvent(new Event('red_epsilon_data_changed'));
     return body.article;
 }
 
