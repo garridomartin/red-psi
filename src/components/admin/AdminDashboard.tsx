@@ -2,11 +2,10 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Professional, Article, MatriculaStatus, ProfFormData } from '@/types';
+import { Professional, Article, ProfFormData, GeocodeCandidate } from '@/types';
 import {
     addProfessional,
     updateProfessional,
-    deleteProfessional,
     toggleFeaturedProfessional,
     toggleActiveProfessional,
     getStats,
@@ -18,7 +17,7 @@ import {
 } from '@/lib/data/dataStore';
 
 import { professionalSchema } from '@/lib/validations';
-import { Plus, Users, FileText, BarChart3, X, Check, Loader2 } from 'lucide-react';
+import { Plus, Users, FileText, BarChart3, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import ProfesionalForm from './ProfesionalForm/ProfesionalForm';
 import ArticlesManager from './ArticlesManager/ArticlesManager';
@@ -28,6 +27,7 @@ import ProfessionalsList from './ProfessionalsList/ProfessionalsList';
 import { notifyError } from '@/lib/utils/toast';
 import { formatDateAR, todayISO } from '@/lib/utils/dates';
 import { HiredAtModal } from './Modals/HiredAtModal';
+import { useProfessionalForm } from '@/app/hooks/useProfessionalForm';
 
 type ProfPersistPayload = ProfFormData & {
     slug: string;
@@ -41,8 +41,6 @@ export const AdminDashboard: React.FC = () => {
     const [articles, setArticles] = useState<Article[]>([]);
     const articlesCount = articles.length;
     const [professionals, setProfessionals] = useState<Professional[]>([]);
-    const [originalProf, setOriginalProf] = useState<Professional | null>(null);
-
     const [stats, setStats] = useState<AppStats>({
         totalViews: 0,
         totalContacts: 0,
@@ -60,17 +58,7 @@ export const AdminDashboard: React.FC = () => {
     const [sortBy, setSortBy] = useState<ProfessionalsSortBy>('created_at');
     const [sortDir, setSortDir] = useState<SortDir>('desc');
     const [sortLoading, setSortLoading] = useState(false);
-    const [geocodeCandidates, setGeocodeCandidates] = useState<
-        Array<{
-            lat: number;
-            lng: number;
-            label: string;
-            localidad: string | null;
-            localidadCensal: string | null;
-            departamento: string | null;
-            provincia: string | null;
-        }>
-    >([]);
+    const [geocodeCandidates, setGeocodeCandidates] = useState<GeocodeCandidate[]>([]);
     const [showGeocodeModal, setShowGeocodeModal] = useState(false);
     const [geocodePendingAction, setGeocodePendingAction] = useState<null | {
         type: 'save';
@@ -84,42 +72,18 @@ export const AdminDashboard: React.FC = () => {
         provincia: string;
     } | null>(null);
 
-    // Estado para validación de matrícula
-    const [matriculaStatus, setMatriculaStatus] = useState<MatriculaStatus>({
-        checking: false,
-        found: null,
-        nombreSugerido: null,
-    });
-
-    // Form State for Professional
-    const [editingProfId, setEditingProfId] = useState<string | null>(null);
-    const [profFormData, setProfFormData] = useState<ProfFormData>({
-        name: '',
-        title: '',
-        license: '',
-        bio: '',
-        photo_url: '',
-        gender: 'femenino',
-        age: 32,
-        specialties: [],
-        insurances: [],
-        modality: 'ambas',
-        address: '',
-        neighborhood: '',
-        city: 'Buenos Aires',
-        lat: -34.6037,
-        lng: -58.3816,
-        instagram_url: 'https://instagram.com/',
-        contact_email: '',
-        contact_phone: '+549221',
-        session_price: '$40.000 / sesión',
-        approach: '',
-        client_age: [],
-        is_active: true,
-        is_featured: false,
-        example: null,
-        hired_at: '',
-    });
+    const {
+        profFormData,
+        setProfFormData,
+        editingProfId,
+        originalProf,
+        matriculaStatus,
+        setMatriculaStatus,
+        matriculaDebounceRef,
+        resetProfForm,
+        loadProfForEdit,
+        clearMatriculaDebounce,
+    } = useProfessionalForm();
 
     const loadAllData = useCallback(async () => {
         setSortLoading(true);
@@ -134,26 +98,22 @@ export const AdminDashboard: React.FC = () => {
     }, [sortBy, sortDir]);
 
     useEffect(() => {
-        resetProfForm();
         const handleSync = () => loadAllData();
         window.addEventListener('red_epsilon_data_changed', handleSync);
         return () => {
             window.removeEventListener('red_epsilon_data_changed', handleSync);
-            if (matriculaDebounceRef.current) {
-                clearTimeout(matriculaDebounceRef.current);
-                matriculaDebounceRef.current = null;
-            }
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [loadAllData]);
+
+    useEffect(() => {
+        return () => {
+            clearMatriculaDebounce();
+        };
+    }, [clearMatriculaDebounce]);
 
     useEffect(() => {
         loadAllData();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [sortBy, sortDir]);
-
-    // Debounce ref para no spamear la API
-    const matriculaDebounceRef = React.useRef<NodeJS.Timeout | null>(null);
 
     const handleSortByHiredAt = () => {
         if (sortBy !== 'hired_at') {
@@ -173,85 +133,6 @@ export const AdminDashboard: React.FC = () => {
         } else {
             setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
         }
-    };
-
-    const resetProfForm = () => {
-        setEditingProfId(null);
-        setProfFormData({
-            name: '',
-            title: 'Licenciada/o en Psicología',
-            license: '',
-            bio: '',
-            photo_url: '',
-            gender: 'femenino',
-            age: 32,
-            specialties: ['Terapia Cognitivo Conductual (TCC)'],
-            insurances: ['Particular'],
-            modality: 'ambas',
-            address: 'Ej: Calle 12 esquina Calle 55',
-            neighborhood: 'La Plata',
-            city: 'La Plata',
-            lat: -34.9192637,
-            lng: -57.9558382,
-            instagram_url: '',
-            contact_email: '',
-            contact_phone: '+549221',
-            session_price: 'consultar',
-            approach: 'Integrativo y Basado en Evidencia',
-            client_age: [],
-            is_active: true,
-            is_featured: false,
-            example: null,
-            hired_at: '',
-        });
-        setMatriculaStatus({ checking: false, found: null, nombreSugerido: null });
-        setOriginalProf(null);
-        setPendingHiredAtAction(null);
-        setShowHiredAtModal(false);
-        // Cancelar debounce pendiente
-        if (matriculaDebounceRef.current) {
-            clearTimeout(matriculaDebounceRef.current);
-            matriculaDebounceRef.current = null;
-        }
-    };
-
-    const handleEditProf = (prof: Professional) => {
-        // Limpiar estado de validación de matrícula previo
-        setMatriculaStatus({ checking: false, found: null, nombreSugerido: null });
-        if (matriculaDebounceRef.current) {
-            clearTimeout(matriculaDebounceRef.current);
-            matriculaDebounceRef.current = null;
-        }
-        setOriginalProf(prof);
-        setEditingProfId(prof.id);
-        setProfFormData({
-            name: prof.name,
-            title: prof.title || '',
-            license: prof.license || '',
-            bio: prof.bio,
-            photo_url: prof.photo_url || '',
-            gender: prof.gender,
-            age: prof.age,
-            specialties: prof.specialties,
-            insurances: prof.insurances,
-            modality: prof.modality,
-            address: prof.address,
-            neighborhood: prof.neighborhood || '',
-            city: prof.city || 'La Plata',
-            lat: prof.lat,
-            lng: prof.lng,
-            instagram_url: prof.instagram_url ?? '',
-            contact_email: prof.contact_email,
-            contact_phone: prof.contact_phone,
-            session_price: prof.session_price || '',
-            approach: prof.approach || '',
-            client_age: prof.client_age || [],
-            is_active: prof.is_active,
-            is_featured: prof.is_featured,
-            example: null,
-            hired_at: prof.hired_at ?? '',
-        });
-        setActiveTab('create-prof');
     };
 
     const handleSaveProf = async (e: React.FormEvent) => {
@@ -321,7 +202,7 @@ export const AdminDashboard: React.FC = () => {
         }
 
         // Geocode normal (solo si cambió la dirección o es alta nueva)
-        let candidates: typeof geocodeCandidates = [];
+        let candidates: GeocodeCandidate[] = [];
         let query: typeof geocodeQuery = null;
 
         const fullAddress = [profFormData.address, profFormData.neighborhood]
@@ -395,6 +276,8 @@ export const AdminDashboard: React.FC = () => {
             }
 
             resetProfForm();
+            setPendingHiredAtAction(null);
+            setShowHiredAtModal(false);
             await loadAllData();
             setActiveTab('list');
 
@@ -416,7 +299,7 @@ export const AdminDashboard: React.FC = () => {
         }
     };
     // Handler cuando el admin elige un candidato en el modal
-    const handleSelectCandidate = async (candidate: (typeof geocodeCandidates)[0]) => {
+    const handleSelectCandidate = async (candidate: GeocodeCandidate) => {
         if (!geocodePendingAction || geocodePendingAction.type !== 'save') {
             setShowGeocodeModal(false);
             return;
@@ -477,6 +360,14 @@ export const AdminDashboard: React.FC = () => {
         await runGeocodeAndPersist({ ...action.formData, hired_at: today }, action.addressChanged);
     };
 
+    const handleEditProf = useCallback(
+        (prof: Professional) => {
+            loadProfForEdit(prof);
+            setActiveTab('create-prof');
+        },
+        [loadProfForEdit],
+    );
+
     return (
         <div className='space-y-8'>
             {/* Header Info */}
@@ -496,6 +387,8 @@ export const AdminDashboard: React.FC = () => {
                 <button
                     onClick={() => {
                         resetProfForm();
+                        setPendingHiredAtAction(null);
+                        setShowHiredAtModal(false);
                         setActiveTab('create-prof');
                     }}
                     className='inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-primary-400 hover:bg-primary-300 text-neutral-950 font-bold text-xs shadow-sm transition-all'
@@ -563,7 +456,11 @@ export const AdminDashboard: React.FC = () => {
                     setProfFormData={setProfFormData}
                     editingProfId={editingProfId}
                     onSubmit={handleSaveProf}
-                    onCancelEdit={resetProfForm}
+                    onCancelEdit={() => {
+                        resetProfForm();
+                        setPendingHiredAtAction(null);
+                        setShowHiredAtModal(false);
+                    }}
                     onCancel={() => setActiveTab('list')}
                     matriculaDebounceRef={matriculaDebounceRef}
                     matriculaStatus={matriculaStatus}
