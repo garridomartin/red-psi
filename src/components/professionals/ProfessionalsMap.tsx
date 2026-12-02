@@ -16,6 +16,7 @@ export const ProfessionalsMap: React.FC<ProfessionalsMapProps> = ({
     professionals,
     userLocation,
 }) => {
+    console.log('🚀 ~ file: ProfessionalsMap.tsx:17 ~ professionals:', professionals);
     const containerRef = useRef<HTMLDivElement>(null);
     const mapInstanceRef = useRef<any>(null);
     const markersGroupRef = useRef<any>(null);

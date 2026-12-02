@@ -1,6 +1,6 @@
 'use client';
 
-import { Professional, ProfessionalListItem } from '@/types';
+import { Professional } from '@/types';
 import ProfessionalRow from './Rows';
 import { ProfessionalsSortBy, SortDir } from '@/lib/data/dataStore';
 import { ArrowDown, ArrowUp, ArrowUpDown, Loader2 } from 'lucide-react';

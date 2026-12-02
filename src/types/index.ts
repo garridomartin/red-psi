@@ -6,7 +6,6 @@ export type Gender = 'femenino' | 'masculino' | 'no-binario' | 'otro';
 
 export type UserRole = 'user' | 'admin';
 
-
 export const CLIENT_AGE_OPTIONS = [
     { id: 'ninos', label: 'Niños' },
     { id: 'adolescentes', label: 'Adolescentes' },
@@ -28,7 +27,6 @@ export interface Specialty {
     id: string;
     name: string;
     slug: string;
-    hired_at: string;
     description?: string;
 }
 
@@ -216,3 +214,130 @@ export type ProfessionalListItem = Pick<
     | 'is_active'
     | 'hired_at'
 >;
+
+export const SPECIALTIES_CATALOG: Specialty[] = [
+    {
+        id: '1',
+        name: 'Terapia Cognitivo Conductual (TCC)',
+        slug: 'tcc',
+        description:
+            'Enfoque práctico y orientado a metas para modificar patrones de pensamiento y conducta.',
+    },
+    {
+        id: '2',
+        name: 'Psicoanálisis',
+        slug: 'psicoanalisis',
+        description: 'Exploración del inconsciente, la historia vincular y los deseos profundos.',
+    },
+    {
+        id: '3',
+        name: 'Psicología Perinatal',
+        slug: 'perinatal',
+        description:
+            'Acompañamiento en fertilidad, embarazo, puerperio y primeros años de crianza.',
+    },
+    {
+        id: '4',
+        name: 'Trauma y EMDR',
+        slug: 'trauma-emdr',
+        description: 'Procesamiento de vivencias traumáticas y desensibilización emocional.',
+    },
+    {
+        id: '5',
+        name: 'Terapia de Pareja',
+        slug: 'parejas',
+        description:
+            'Comunicación asertiva, acuerdos vinculares y superación de conflictos en pareja.',
+    },
+    {
+        id: '6',
+        name: 'Terapia Sistémica',
+        slug: 'sistemica',
+        description: 'Análisis de dinámicas familiares, roles y sistemas relacionales.',
+    },
+    {
+        id: '7',
+        name: 'Mindfulness y ACT',
+        slug: 'mindfulness-act',
+        description:
+            'Terapia de Aceptación y Compromiso, flexibilidad psicológica y atención plena.',
+    },
+    {
+        id: '8',
+        name: 'Neuropsicología y Cognición',
+        slug: 'neuropsicologia',
+        description: 'Evaluación y estimulación de funciones cerebrales y procesos cognitivos.',
+    },
+    {
+        id: '9',
+        name: 'Diversidad y Género',
+        slug: 'diversidad-genero',
+        description:
+            'Espacio seguro y afirmativo para la comunidad LGBTIQ+ y diversidad de género.',
+    },
+    {
+        id: '10',
+        name: 'Orientación Vocacional',
+        slug: 'orientacion-vocacional',
+        description: ' ',
+    },
+    {
+        id: '11',
+        name: 'Psico Oncología',
+        slug: 'psico-oncologia',
+        description: ' ',
+    },
+    {
+        id: '12',
+        name: 'Psicología Perinata',
+        slug: 'psicologia-perinatal',
+        description: ' ',
+    },
+    {
+        id: '13',
+        name: 'Autismo',
+        slug: 'autismo',
+        description: ' ',
+    },
+    {
+        id: '14',
+        name: 'Psicosis',
+        slug: 'psicosis',
+        description: ' ',
+    },
+    {
+        id: '15',
+        name: 'Psicología del Deporte',
+        slug: 'psicologia-del-deporte',
+        description: ' ',
+    },
+    {
+        id: '16',
+        name: 'Trastorno de la Conducta Alimentara (TCA)',
+        slug: 'trastorno-de-la-conducta-alimentaria',
+        description: ' ',
+    },
+    {
+        id: '17',
+        name: 'Adicciones',
+        slug: 'adicciones',
+        description: ' ',
+    },
+];
+
+export const INSURANCES_CATALOG: Insurance[] = [
+    { id: '1', name: 'Particular', slug: 'particular', category: 'particular' },
+    { id: '2', name: 'AMFFA', slug: 'amffa', category: 'obra-social' },
+    { id: '3', name: 'AVALIAN', slug: 'avalian', category: 'obra-social' },
+    { id: '4', name: 'COMEI', slug: 'comei', category: 'obra-social' },
+    { id: '5', name: 'DASUTEN', slug: 'dasuten', category: 'obra-social' },
+    { id: '6', name: 'OSCAP', slug: 'oscap', category: 'obra-social' },
+    { id: '7', name: 'MUTUAL FEDERADA', slug: 'mutual-federada', category: 'obra-social' },
+    { id: '8', name: 'OSFATUN', slug: 'osfatun', category: 'obra-social' },
+    { id: '9', name: 'OSPE', slug: 'ospe', category: 'obra-social' },
+    { id: '10', name: 'OSPJN', slug: 'ospjn', category: 'obra-social' },
+    { id: '11', name: 'PRIMEDIC', slug: 'primedic', category: 'obra-social' },
+    { id: '12', name: 'SADAIC', slug: 'sadaic', category: 'obra-social' },
+    { id: '13', name: 'PEQUEÑA FAMILIA', slug: 'fequena-familia', category: 'obra-social' },
+    { id: '14', name: 'OSDE', slug: 'osde', category: 'prepaga' },
+];

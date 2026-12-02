@@ -4,8 +4,13 @@ import { Eye, Phone, Star, Tag, Shield } from 'lucide-react';
 import MetricCard from './MetricCard';
 import CatalogCard from './CatalogCard';
 
-import type { Specialty, Insurance, AdminStats } from '@/types';
-import { INSURANCES_CATALOG, SPECIALTIES_CATALOG } from '@/lib/data/mockData';
+import {
+    type Specialty,
+    type Insurance,
+    type AdminStats,
+    INSURANCES_CATALOG,
+    SPECIALTIES_CATALOG,
+} from '@/types';
 
 interface StatsPanelProps {
     stats: AdminStats;

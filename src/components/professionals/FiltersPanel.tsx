@@ -1,18 +1,15 @@
 'use client';
 
 import React, { useState } from 'react';
-import { FilterState, Specialty, Insurance, UserLocation, ClientAge } from '@/types';
-import { SPECIALTIES_CATALOG, INSURANCES_CATALOG } from '@/lib/data/mockData';
 import {
-    Search,
-    Filter,
-    SlidersHorizontal,
-    Compass,
-    RotateCcw,
-    X,
-    ChevronDown,
-    ChevronUp,
-} from 'lucide-react';
+    FilterState,
+    UserLocation,
+    ClientAge,
+    SPECIALTIES_CATALOG,
+    INSURANCES_CATALOG,
+} from '@/types';
+
+import { Search, Filter, SlidersHorizontal, Compass, RotateCcw, X } from 'lucide-react';
 
 interface FiltersPanelProps {
     filters: FilterState;

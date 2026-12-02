@@ -7,11 +7,13 @@ import {
     CLIENT_AGE_OPTIONS,
     ClientAge,
     Insurance,
+    INSURANCES_CATALOG,
     MatriculaStatus,
     ProfFormData,
+    SPECIALTIES_CATALOG,
     Specialty,
 } from '@/types';
-import { INSURANCES_CATALOG, SPECIALTIES_CATALOG } from '@/lib/data/mockData';
+
 import { ImageUploader } from '../ImageUploader';
 import { LicenseCheck } from '../LicenseCheck';
 
