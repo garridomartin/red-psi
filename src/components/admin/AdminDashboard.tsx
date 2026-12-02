@@ -24,8 +24,13 @@ const PLACEHOLDER_STATS = { totalViews: 12480, totalContacts: 342, totalFavorite
 export const AdminDashboard: React.FC = () => {
     const [activeTab, setActiveTab] = useState<Tab>('list');
     const data = useAdminData();
+
     const form = useProfessionalForm();
     const { clearMatriculaDebounce } = form;
+    const licenses: string[] = data.professionals
+        .map((p) => p.license)
+        .filter((l): l is string => typeof l === 'string');
+    
 
     const { save, hiredAtModal, geocodeModal, isSaving } = useSaveProfessional({
         profFormData: form.profFormData,
@@ -128,6 +133,7 @@ export const AdminDashboard: React.FC = () => {
                     matriculaDebounceRef={form.matriculaDebounceRef}
                     matriculaStatus={form.matriculaStatus}
                     setMatriculaStatus={form.setMatriculaStatus}
+                    licenses={licenses}
                 />
             )}
 

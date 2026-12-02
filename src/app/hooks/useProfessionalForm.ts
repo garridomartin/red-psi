@@ -35,6 +35,7 @@ const EMPTY_MATRICULA: MatriculaStatus = {
     checking: false,
     found: null,
     nombreSugerido: null,
+    duplicate: false,
 };
 
 /**

@@ -37,6 +37,7 @@ interface ProfesionalFormProps {
     specialtiesCatalog?: Specialty[];
     insurancesCatalog?: Insurance[];
     showFeaturedToggle?: boolean;
+    licenses: string[];
 }
 
 export default function ProfesionalForm({
@@ -53,7 +54,9 @@ export default function ProfesionalForm({
     specialtiesCatalog = SPECIALTIES_CATALOG,
     insurancesCatalog = INSURANCES_CATALOG,
     showFeaturedToggle = true,
+    licenses,
 }: ProfesionalFormProps) {
+    const isDuplicate = matriculaStatus.duplicate === true;
     const toHandle = (raw: string): string => {
         if (!raw) return '';
         return raw
@@ -99,7 +102,13 @@ export default function ProfesionalForm({
 
     return (
         <form
-            onSubmit={onSubmit}
+            onSubmit={(e) => {
+                if (matriculaStatus.duplicate) {
+                    e.preventDefault();
+                    return;
+                }
+                onSubmit(e);
+            }}
             className='bg-white dark:bg-neutral-900 rounded-3xl p-6 sm:p-8 border border-neutral-200 dark:border-neutral-800 shadow-card space-y-6'
         >
             {/* Header */}
@@ -145,6 +154,7 @@ export default function ProfesionalForm({
                         Matrícula *
                     </label>
                     <LicenseCheck
+                        licenses={licenses}
                         setProfFormData={setProfFormData}
                         profFormData={profFormData}
                         matriculaDebounceRef={matriculaDebounceRef}
@@ -179,6 +189,16 @@ export default function ProfesionalForm({
                                 Verificar en el Buscador Nacional (selecciona Matrícula y haz
                                 CTRL+V) →
                             </a>
+                        </div>
+                    )}
+                    {matriculaStatus.duplicate === true && (
+                        <div className='mt-1.5 p-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800'>
+                            <p className='text-[11px] text-red-700 dark:text-red-300 font-semibold'>
+                                PROFESIONAL DUPLICADO
+                            </p>
+                            <p className='text-[11px] text-red-600 dark:text-red-400 mt-1'>
+                                Ya existe un profesional cargado con esta matrícula.
+                            </p>
                         </div>
                     )}
                 </div>
@@ -429,8 +449,8 @@ export default function ProfesionalForm({
                 </button>
                 <button
                     type='submit'
-                    disabled={isSubmitting}
-                    className='py-2.5 px-6 text-xs font-bold rounded-xl bg-primary-400 hover:bg-primary-300 text-neutral-950 shadow-sm disabled:opacity-50'
+                    disabled={isSubmitting || isDuplicate}
+                    className='py-2.5 px-6 text-xs font-bold rounded-xl bg-primary-400 hover:bg-primary-300 text-neutral-950 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed'
                 >
                     {isSubmitting
                         ? 'Guardando…'

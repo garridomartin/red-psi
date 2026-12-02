@@ -5,6 +5,7 @@ import React, { useRef } from 'react';
 import { toast } from 'sonner';
 
 interface Props {
+    licenses: string[];
     profFormData: ProfFormData;
     setProfFormData: React.Dispatch<React.SetStateAction<ProfFormData>>;
     matriculaDebounceRef: React.MutableRefObject<ReturnType<typeof setTimeout> | null>;
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export const LicenseCheck = ({
+    licenses,
     profFormData,
     setProfFormData,
     matriculaDebounceRef,
@@ -37,11 +39,16 @@ export const LicenseCheck = ({
         const limpia = matricula.replace(/\D/g, '');
 
         if (limpia.length < 3) {
-            setMatriculaStatus({ checking: false, found: null, nombreSugerido: null });
+            setMatriculaStatus({
+                checking: false,
+                found: null,
+                nombreSugerido: null,
+                duplicate: false,
+            });
             return;
         }
 
-        setMatriculaStatus({ checking: true, found: null, nombreSugerido: null });
+        setMatriculaStatus({ checking: true, found: null, nombreSugerido: null, duplicate: false });
 
         matriculaDebounceRef.current = setTimeout(async () => {
             const controller = new AbortController();
@@ -54,15 +61,19 @@ export const LicenseCheck = ({
                 );
 
                 const data = await res.json();
-
                 if (data.found) {
+                    const normalizedLicenses = licenses.map((l) => l.replace(/\D/g, ''));
+                    const isDuplicate = normalizedLicenses.includes(limpia);
+
                     setMatriculaStatus({
                         checking: false,
                         found: true,
                         nombreSugerido: data.nombre,
+                        duplicate: isDuplicate,
                     });
-                    // Autocompletar solo si el usuario nunca tocó "name"
-                    if (!nameTouchedRef.current) {
+
+                    // Autocompletar solo si no es duplicado y el user no tocó name
+                    if (!isDuplicate && !nameTouchedRef.current) {
                         setProfFormData((prev) => ({
                             ...prev,
                             name: data.nombre,
@@ -73,6 +84,7 @@ export const LicenseCheck = ({
                         checking: false,
                         found: false,
                         nombreSugerido: null,
+                        duplicate: false,
                     });
                 }
             } catch (err) {
@@ -80,10 +92,11 @@ export const LicenseCheck = ({
                 if ((err as Error)?.name === 'AbortError') return;
 
                 console.error('🔴 [buscarMatricula] Error en fetch:', err);
-                setMatriculaStatus({ checking: false, found: null, nombreSugerido: null });
-                toast.error('No se pudo verificar la matrícula.', {
-                    description: 'Revisá tu conexión o intentá de nuevo en unos segundos.',
-                    duration: 6000,
+                setMatriculaStatus({
+                    checking: false,
+                    found: null,
+                    nombreSugerido: null,
+                    duplicate: false,
                 });
             } finally {
                 if (abortRef.current === controller) abortRef.current = null;
@@ -106,7 +119,12 @@ export const LicenseCheck = ({
             license: '',
             name: '',
         }));
-        setMatriculaStatus({ checking: false, found: null, nombreSugerido: null });
+        setMatriculaStatus({
+            checking: false,
+            found: null,
+            nombreSugerido: null,
+            duplicate: false,
+        });
     };
 
     return (

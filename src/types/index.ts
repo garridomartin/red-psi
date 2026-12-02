@@ -100,11 +100,12 @@ export type ProfFormData = {
     hired_at: string;
 };
 
-export type MatriculaStatus = {
+export interface MatriculaStatus {
     checking: boolean;
     found: boolean | null;
     nombreSugerido: string | null;
-};
+    duplicate: boolean;
+}
 
 export interface ProfessionalFilters {
     searchQuery?: string;
